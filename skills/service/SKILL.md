@@ -1,15 +1,15 @@
 ---
 name: service
-description: Write a service or server boundary the agent-craft way — one plain http client, zod-parsed responses and payloads, DTOs parsed to domain types once, a narrowed Result with SCREAMING_SNAKE error keys, and no throws to the UI. Use whenever the user asks to call an API, fetch or submit data, add a server action, route handler, webhook, database query, or integrate a vendor SDK (Stripe, Slack, GitHub, …), and whenever a task would write fetch(), axios, or process.env in feature code, even if they don't say "service".
+description: Write a service or server boundary — one http client, zod-parsed data, a Result with error keys, no throws to the UI. Use when calling an API, database, or SDK, adding a server action or route handler, or about to write fetch() or process.env.
 ---
 
 # agent-craft Service & Boundary
 
-Every rule about talking to the outside world lives here: the `http` client, `Result`, error keys, parsing, server actions, route handlers, and env. Load `agent-craft:conventions` for the rules that apply to all code.
+Every rule about talking to the outside world lives here: the `http` client, `Result`, error keys, parsing, server actions, route handlers, and env. Call the Skill tool with `agent-craft:conventions` for the rules that apply to all code, unless it is already loaded.
 
 ## Gates
 
-- **Present the operation contract (step 2) and wait for confirmation** before creating files.
+- **No files before the operation contract (step 2) is confirmed**, as this service's section of the task's plan.
 - **No `fetch`, headers, `try/catch`, or timeout in a service.** The `http` client owns them.
 - **No throw crosses into the UI.** Expected failures return `{ ok: false, errorKey }`.
 - **No DTO type outside the file that parses it.**
@@ -18,103 +18,58 @@ Every rule about talking to the outside world lives here: the `http` client, `Re
 
 ## 1. Inspect the repo
 
-Find and reuse what exists: `types/result.ts`, `lib/http.ts`, `env.ts`, `lib/error-copy.ts` (or the i18n `errors` section), and sibling services in the same feature. Match their location and naming. Create a missing shared file once, from the code below.
+Find and reuse what exists: `types/result.ts`, `lib/http.ts`, `env.ts`, `lib/error-copy.ts` (or the i18n `errors` section), and sibling services in the same feature. The project's `CLAUDE.md` names them under `## agent-craft` once `/agent-craft:setup` has run. Match their location and naming. Create a missing shared file once, from its template (step 4).
 
 ## 2. Define the operation contract
 
 | Item | Example |
 | --- | --- |
 | Operation | `fetchInvoice(id)` |
-| Caller | server component, query, or client form (decides service vs action, step 3) |
+| Caller | server component, query, or client form (decides service vs action, and server-only or not, step 3) |
 | Success shape | `Invoice` (domain type), or `null` |
 | Input schema | zod schema, type via `z.infer` |
 | Error keys | `SharedErrorKey \| 'INVOICE_NOT_FOUND' \| 'INVOICE_FETCH_FAILED'` |
 | External system | REST endpoint, DB, vendor SDK |
 
-Present it and wait for confirmation.
+The contract is this service's section of the task's plan (`${CLAUDE_PLUGIN_ROOT}/skills/conventions/references/plan.md`).
 
 ## 3. Pick the file
 
 - **Reads** (called by a server component or a query): `services/<entity>.ts`.
 - **Mutations called from the client**: `actions/<verb>-<entity>.ts` with `'use server'`. The action validates its input and calls `http` itself. It moves the call into `services/` only when a second caller needs it, or when the response needs a parser with its own tests (a `'use server'` file may export only async functions).
 - **Route handlers**: guards at the top, then the call (step 7).
+- **A service runs where its caller runs**: on the server, and in the browser when a client query calls it. Which side `http` lives on is settled once per repo:
+  - **Both sides**, as the template is written. The base URL is a public env value, and the repo's auth lookup works in the browser too. A single service that must stay on the server (a secret, a database) starts with `import 'server-only'`.
+  - **Server only**, when the backend is private or auth reads cookies or a secret. `lib/http.ts` itself starts with `import 'server-only'` and reads a server env value. Client code gets data as a Server Component prop and writes through a server action. A client query reads from one of the app's own route handlers, through a second http file for the app's origin (`lib/app-http.ts`).
 
 ## 4. Shared files — once per repo
+
+`types/result.ts`, `lib/http.ts`, and `lib/error-copy.ts`. What a service needs from them:
 
 ```ts
 // types/result.ts
 export type Result<T, K extends string> =
   | { ok: true; data: T }
   | { ok: false; errorKey: K; meta?: Record<string, string | number> };
-```
 
-```ts
 // lib/http.ts — every fetch in the app goes through here
-import type { Result } from '@/types/result';
-import { env } from '@/env';
-import { getAuthHeaders } from '@/lib/auth'; // the repo's own auth lookup
-
 export type SharedErrorKey = 'NETWORK' | 'TIMEOUT' | 'UNAUTHORIZED' | 'RATE_LIMITED';
 
+type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+
 interface RequestOptions<K extends string> {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method: HttpMethod;
   body?: unknown; // sent as JSON
   fallbackKey: K; // any failed status the shared keys don't cover
   notFoundKey?: K; // a 404 gets this reason key instead of the catch-all
   signal?: AbortSignal; // caller cancellation, combined with the timeout
   keepalive?: boolean; // a write that may fire during tab close; never a read
 }
-
-const TIMEOUT_MS = 10_000;
-
-const errorKeyFromStatus = <K extends string>(
-  status: number,
-  fallbackKey: K,
-  notFoundKey?: K,
-): SharedErrorKey | K => {
-  if (status === 401) return 'UNAUTHORIZED';
-  if (status === 404 && notFoundKey) return notFoundKey;
-  if (status === 429) return 'RATE_LIMITED';
-  return fallbackKey;
-};
-
-// exported for services that wrap a non-HTTP SDK.
-// "Took too long, try again" and "check your connection" are different instructions to the user.
-export const errorKeyFromException = (error: unknown): SharedErrorKey =>
-  error instanceof DOMException && error.name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK';
-
-// data is unknown on purpose: the service parses it with its schema
-export const http = async <K extends string>(
-  path: string,
-  { method, body, fallbackKey, notFoundKey, signal, keepalive }: RequestOptions<K>,
-): Promise<Result<unknown, SharedErrorKey | K>> => {
-  const timeout = AbortSignal.timeout(TIMEOUT_MS);
-
-  try {
-    const headers = { 'Content-Type': 'application/json', ...(await getAuthHeaders()) };
-    const response = await fetch(`${env.API_BASE_URL}${path}`, {
-      method,
-      headers,
-      keepalive,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    });
-
-    if (!response.ok) {
-      return { ok: false, errorKey: errorKeyFromStatus(response.status, fallbackKey, notFoundKey) };
-    }
-
-    if (response.status === 204) return { ok: true, data: null };
-
-    return { ok: true, data: await response.json() };
-  } catch (error) {
-    console.error(`Error in http ${method} ${path}::`, error);
-    return { ok: false, errorKey: errorKeyFromException(error) };
-  }
-};
 ```
 
-- A second backend with different auth is a second file (`lib/billing-http.ts`), copied from this one. Two copies of 60 readable lines beat a configurable factory.
+- `http(path, options)` never throws. It resolves to `Result<unknown, SharedErrorKey | K>`: `data` is `unknown` on purpose, because the service parses it with its schema, and `null` on a 204. It adds the auth headers and a 10-second timeout, turns a 401 and a 429 into their shared keys, and logs a thrown fetch as `Error in http <METHOD> <path>::`.
+- **A missing file is copied, not written.** The three files are real code under `${CLAUDE_PLUGIN_ROOT}/templates/`, at the same relative paths. Copy the one the repo lacks, then point its imports at the repo's alias, `env`, and auth lookup. Read a template only to create or change that file.
+- A second backend with different auth is a second file (`lib/billing-http.ts`), copied from `lib/http.ts`. Two copies of 60 readable lines beat a configurable factory.
 - No automatic retries. If one is ever needed: idempotent methods only, with a max attempt count.
 - JSON only. Blob, CSV, and streaming responses get their own function.
 
@@ -177,9 +132,9 @@ export const fetchInvoice = async (id: string): Promise<Result<Invoice, InvoiceE
 ```
 
 - **The schema is the DTO type.** No hand-written DTO interface beside it.
-- **Parse once.** The parser is the only place a wire value becomes a domain value (date strings to `Date`, cents to `number`, vendor enums to a union). Nothing downstream re-parses; an `Invalid Date` at a read site means fix the parser. Display formatting is the view's job (`agent-craft:conventions` → `state.md`).
+- **Parse once.** The parser is the only place a wire value becomes a domain value (date strings to `Date`, cents to `number`, vendor enums to a union). Nothing downstream re-parses; an `Invalid Date` at a read site means fix the parser. Display formatting is the view's job (`${CLAUDE_PLUGIN_ROOT}/skills/conventions/references/state.md`).
 - **Name parsers for what they do**: `parseInvoice` inbound, `formatInvoiceRow` outbound. Plain functions, no mapper classes.
-- **A service wrapping a non-HTTP SDK** keeps its own `try/catch`, logs with `console.error('Error in <fn>::', error)`, and returns `errorKeyFromException(error)`.
+- **A service wrapping a non-HTTP SDK** keeps its own `try/catch`, logs with `console.error('Error in <fn>::', error)`, and returns `errorKeyFromException(error)`, exported by `lib/http.ts`.
 
 ## 6. Error keys
 
@@ -192,16 +147,10 @@ export const fetchInvoice = async (id: string): Promise<Result<Invoice, InvoiceE
 
 ```ts
 // lib/error-copy.ts — the one place keys become words
-import type { InvoiceErrorKey } from '@/features/invoices/services/invoice';
-import type { ContactErrorKey } from '@/features/contact/actions/submit-contact';
-
-export type ErrorKey = InvoiceErrorKey | ContactErrorKey;
+export type ErrorKey = SharedErrorKey | InvoiceErrorKey | ContactErrorKey;
 
 export const errorCopy: Record<ErrorKey, string> = {
-  NETWORK: 'Connection failed. Check your internet and try again.',
-  TIMEOUT: 'That took too long. Try again.',
-  UNAUTHORIZED: 'You need to sign in to do that.',
-  RATE_LIMITED: 'Too many requests. Wait a moment and retry.',
+  // …the four shared keys the template starts with
   INVOICE_NOT_FOUND: 'That invoice does not exist.',
   INVOICE_FETCH_FAILED: 'Could not load the invoice.',
   INVOICE_RESPONSE_INVALID: 'Could not load the invoice.',
@@ -261,7 +210,7 @@ export const POST = async (request: Request) => {
 
 ## 8. Env
 
-One typed, zod-validated `env.ts` (`@t3-oss/env-nextjs` or the repo's equivalent). `process.env` appears nowhere else.
+One typed, zod-validated `env.ts` (`@t3-oss/env-nextjs` or the repo's equivalent). `process.env` appears nowhere else, except in a tool's config file (`next.config.ts`). A value the browser reads is a client variable (`NEXT_PUBLIC_…`).
 
 ## 9. Tests
 

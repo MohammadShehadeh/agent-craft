@@ -2,10 +2,10 @@
 
 ## Shape of a component file
 
-- Named arrow-function `const` with a named export. Default exports only where Next.js requires them (`page.tsx`, `layout.tsx`, `sitemap.ts`).
+- Named arrow-function `const` with a named export. Default exports only where Next.js or a tool's config requires them (`page.tsx`, `layout.tsx`, `sitemap.ts`, `next.config.ts`).
 - `'use client'` or `'use server'` is the first line when needed.
 - Props are a declared `interface <Component>Props`, destructured in the signature, local helper components included. Declare only the fields the component reads: two fields, not the whole entity (`Pick<User, 'id' | 'name'>`). `children: React.ReactNode`.
-- The file holds the component and everything only it uses, in dependency order (red lines in `SKILL.md`): private constants, variant maps, and sub-components above the exported component's props interface and the component. A piece moves to its own file when a second file imports it, or when the component outgrows its file and becomes a directory (`agent-craft:feature` skill).
+- The file holds the component and everything only it uses, in dependency order (reading shape in `SKILL.md`): private constants, variant maps, and sub-components above the exported component's props interface and the component. A piece moves to its own file when a second file imports it, or when the component outgrows its file and becomes a directory (`agent-craft:feature` skill).
 
 ```tsx
 // pricing-table.tsx — the whole picture in one file
@@ -134,7 +134,7 @@ export const StepperStep = ({ step, children }: StepperStepProps) => {
 ## Server or client
 
 - Server Component by default. `'use client'` is justified only by event handlers, browser APIs, stateful hooks, or client-only libraries, and goes on the smallest leaf that needs it. Never on a page or a section.
-- Animation comes from `components/motion.tsx`, a `'use client'` re-export of the motion library, so sections stay server components.
+- Animation comes from `components/motion.ts`, a `'use client'` re-export of the motion library, so sections stay server components.
 - Icons render on the server; they need no boundary.
 
 ## shadcn/ui composition
@@ -168,7 +168,7 @@ The base UI layer is shadcn/ui when the project uses it, added with the CLI (`np
 
 ## Styling
 
-- Tailwind v4 (or the repo's utility system), CSS-first config. No inline `style`.
+- Tailwind v4 (or the repo's utility system), CSS-first config. No inline `style`, except in an `ImageResponse` file (`opengraph-image.tsx`), which has no stylesheet.
 - Every conditional or merged class string goes through `cn()`:
 
 ```tsx

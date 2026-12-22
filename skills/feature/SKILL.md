@@ -1,18 +1,18 @@
 ---
 name: feature
-description: Plan and build a feature the agent-craft way — user journey and business rules first, a flat component tree, an explicit state and communication map, then a colocated feature folder with direct imports, and a shared package only when 2+ consumers exist. Use whenever the user asks to add a feature, module, domain area, or "section of the app", or to add hooks, actions, or services to an existing one, and whenever a task would create a new folder under app/, features/, or packages/, even if they don't say "feature".
+description: Plan and lay out a feature — user journey, component tree, state map, then its folder. Use when adding a feature, module, or app section, or creating a folder under app/, features/, or packages/.
 ---
 
 # agent-craft Feature
 
-How a feature is planned, where it lives, and how its folder is laid out. Load `agent-craft:conventions` for the rules inside each file.
+How a feature is planned, where it lives, and how its folder is laid out. Call the Skill tool with `agent-craft:conventions` for the rules inside each file, unless it is already loaded.
 
 ## Gates
 
-- **No code before the plan (steps 1–3) is confirmed.**
+- **No code before steps 1–3 are confirmed**, as this feature's section of the task's plan.
 - **No files before the home (step 4) is answered from the repo.** A second layout pattern in one repo costs every reader.
 - **No package for a single consumer.**
-- **No `types/`, `constants/`, or `lib/` file with a single consumer.** It stays in the file that uses it.
+- **No `types/`, `constants/`, or `lib/` file with a single consumer.** It stays in the file that uses it. The one exception is a decision that has to move to be tested (Tests, in `agent-craft:conventions`).
 
 ## 1. Journey and business rules
 
@@ -41,7 +41,7 @@ For every piece of state, write down:
 - **Communication**: parent → child by props, child → parent by `on*` callbacks, siblings through their shared owner, cross-page through the URL, a subtree-wide concern through one context. Write the chains out: `MessageRow → onArchive → MessageList → archiveMessage action`.
 - **Optimistic or not**: reversible, low-stakes writes (archive, star) are optimistic; destructive or server-decided ones wait.
 
-**Present steps 1–3 as the plan**, with the files that change and an out-of-scope list. Wait for confirmation.
+**Steps 1–3 are this feature's section of the task's plan** (`${CLAUDE_PLUGIN_ROOT}/skills/conventions/references/plan.md`).
 
 ## 4. Home
 
@@ -67,7 +67,7 @@ features/billing/
 ```
 
 - **Focused directories.** A feature directory holds one domain area. Under it, a role directory (`components/`, `hooks/`, …) holds one kind of file, and a concept directory holds one concept. Three levels at most: feature → role → concept. A directory exists only when a file lives in it.
-- **Focused files.** A file holds one public concept and everything private to it (`references/typescript.md`).
+- **Focused files.** A file holds one public concept and everything private to it (`${CLAUDE_PLUGIN_ROOT}/skills/conventions/references/typescript.md`).
 - **When a file becomes a directory.** When a concept's file passes 300 lines, or its private pieces have grown into units with their own props and state, the concept moves to a directory named after it. The entry file repeats the directory name (`checkout/checkout.tsx`), so the import path says what it is. Each piece goes to a sibling file named `<concept>-<piece>.tsx`. A piece that needs its own directory is a second concept: promote it to a sibling of the first.
 - **Boundaries.** Code outside a concept directory imports only its entry file. The entry file defines and exports everything consumers use, compound parts included; sibling files hold only pieces private to the concept, so no re-export is ever needed. Files inside the directory import each other freely; nothing reaches into another concept's internals. A feature never imports another feature's internals; code two features need moves to a shared top-level folder.
 - **Traceability holds.** The entry file plus at most two sibling files explain the concept. If it takes more, the directory holds two concepts.

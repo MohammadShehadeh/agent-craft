@@ -5,14 +5,13 @@
     "url": "https://github.com/MohammadShehadeh"
   },
   "metadata": {
-    "description": "House TypeScript/React/Next.js conventions for readable, traceable code: skills, a plan and review command, and a conventions-reviewer agent."
+    "description": "House TypeScript/React/Next.js conventions for readable, traceable code: skills, plan, review, and setup commands, a conventions-reviewer agent, and an ESLint template."
   },
   "plugins": [
     {
       "name": "agent-craft",
       "source": "./",
-      "description": "House conventions for readable, traceable code: skills, a plan and review command, and a conventions-reviewer agent",
-      "version": "1.0.0",
+      "description": "House conventions for readable, traceable code: skills, plan, review, and setup commands, a conventions-reviewer agent, and an ESLint template",
       "category": "development",
       "keywords": ["typescript", "react", "nextjs", "conventions", "code-review"]
     }

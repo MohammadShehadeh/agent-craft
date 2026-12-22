@@ -1,11 +1,11 @@
 ---
 name: component
-description: Design and build a React component the agent-craft way — place it in the tree, list its states, design the props API before the markup, compose existing primitives, and keep everything it uses in one file. Use whenever the user asks for a new component, card, list, row, panel, widget, or UI piece, or asks to split or restructure a component, even if they only say "add a button that…".
+description: Design a React component — place it in the tree, list its states, settle the props API before the markup. Use when adding, splitting, or restructuring a component or any UI piece, even for just a button.
 ---
 
 # agent-craft Component
 
-The steps for designing a new component. The rules it must follow live in `agent-craft:conventions` → `references/components.md`; read that first.
+The steps for designing a new component. The rules it must follow are the component rules, `${CLAUDE_PLUGIN_ROOT}/skills/conventions/references/components.md`: read that file first. Call the Skill tool with `agent-craft:conventions` for the rules that apply to all code, unless it is already loaded.
 
 ## Gates
 
@@ -23,7 +23,7 @@ The steps for designing a new component. The rules it must follow live in `agent
 ## 2. Props API
 
 - Only the props today's callers need, and only the fields the component reads.
-- `children` or slot props over configuration props; compound parts only when callers arrange several slots (`components.md` → compound components).
+- `children` or slot props over configuration props; compound parts only when callers arrange several slots (compound components, in the component rules).
 - Variants are one typed union prop.
 - State stays with its owner: the component receives values and emits `on*` callbacks. It doesn't fetch or hold state its siblings also need.
 
@@ -34,8 +34,8 @@ Server component unless it needs interactivity; then `'use client'` on this leaf
 ## 4. Build
 
 - One kebab-case file colocated with its feature, in dependency order: private pieces first, then the props interface and exported component.
-- Composition, styling, icons, and accessibility per `components.md`.
-- Over 60 lines: split into private sub-components in the same file. When the file outgrows itself, it becomes a concept directory (`agent-craft:feature` skill → folder layout).
+- Composition, styling, icons, and accessibility follow the component rules.
+- Over 60 lines: split into private sub-components in the same file. When the file outgrows itself, it becomes a concept directory (folder layout, in the `agent-craft:feature` skill).
 
 ## 5. Verify
 

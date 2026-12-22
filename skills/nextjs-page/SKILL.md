@@ -1,11 +1,11 @@
 ---
 name: nextjs-page
-description: Build a Next.js App Router page, route group, or landing section the agent-craft way — a thin server page composing section components, client code only in leaves, metadata through the root title template and a buildPageMetadata function, routes registered in one typed config. Use whenever the user asks for a new page, route, landing or marketing section, hero, pricing or about page, layout, route group, SEO metadata, or sitemap entry, even when they only say "add a page for X".
+description: Build a Next.js App Router page — thin server page, section components, metadata, one typed routes config. Use when adding a page, route, layout, landing section, SEO metadata, or sitemap entry.
 ---
 
 # agent-craft Next.js Page
 
-Every Next.js routing and metadata rule lives here. Load `agent-craft:conventions` for the rules that apply to all code; its `components.md` holds the server/client boundary rules.
+Every Next.js routing and metadata rule lives here. Call the Skill tool with `agent-craft:conventions` for the rules that apply to all code, unless it is already loaded. The server/client boundary rules are in `${CLAUDE_PLUGIN_ROOT}/skills/conventions/references/components.md`.
 
 ## Gates
 
@@ -18,13 +18,7 @@ Every Next.js routing and metadata rule lives here. Load `agent-craft:convention
 A thin server component, a named arrow-function `const` with a default export (Next.js requires it):
 
 ```tsx
-// app/(marketing)/page.tsx
-export const metadata = buildPageMetadata({
-  title: 'Pricing',
-  description: 'Plans for every team size.',
-  path: '/pricing',
-});
-
+// app/(marketing)/pricing/page.tsx
 const PricingPage = () => (
   <>
     <section>
@@ -39,7 +33,7 @@ const PricingPage = () => (
 export default PricingPage;
 ```
 
-Wrap sections in the repo's layout or container component when one exists.
+Wrap sections in the repo's layout or container component when one exists. The page's `metadata` export is step 4.
 
 ## 2. Sections
 
@@ -53,13 +47,13 @@ Wrap sections in the repo's layout or container component when one exists.
 - Route groups `(folder)` organize by domain without changing URLs (`(marketing)`, `(dashboard)`), each with its own `layout.tsx`.
 - A route folder owns its feature code (see `agent-craft:feature`). Only code shared across routes goes to top-level folders.
 - Use the framework's file conventions (`loading.tsx`, `error.tsx`, `not-found.tsx`, `sitemap.ts`, `robots.ts`, route handlers) instead of hand-rolling them.
-- Navigation and `sitemap.ts` both read one typed routes config; a path is written once.
+- Navigation, `sitemap.ts`, and page metadata all read one typed routes config (`ROUTES.pricing`); a path is written once. A repo without one gets it the first time a second place needs a path: one `as const` object in a shared file (`lib/routes.ts`).
 
 ## 4. Metadata
 
 - The root layout sets `metadataBase: new URL(siteConfig.url)` (relative Open Graph and canonical URLs break without it) and `title: { template: '%s - Site Name', default: 'Site Name — tagline' }`. Pages set a bare `title`; the home page omits it and gets `default`.
-- Every page has `description`, `openGraph`, `twitter`, and `alternates.canonical`.
-- Once three pages repeat the same metadata shape, build it with one plain function:
+- Every page has `description`, `openGraph`, `twitter`, and `alternates.canonical`. Its path comes from the routes config (step 3), never a second string literal.
+- The first pages write `metadata` as a literal object. Once three pages repeat the same shape, build it with one plain function:
 
 ```ts
 // lib/page-metadata.ts
@@ -75,6 +69,15 @@ export const buildPageMetadata = ({ title, description, path }: PageMetadataInpu
   alternates: { canonical: path },
   openGraph: { title, description, url: path, images: ['/og.jpg'] },
   twitter: { card: 'summary_large_image', title, description },
+});
+```
+
+```tsx
+// app/(marketing)/pricing/page.tsx
+export const metadata = buildPageMetadata({
+  title: 'Pricing',
+  description: 'Plans for every team size.',
+  path: ROUTES.pricing,
 });
 ```
 

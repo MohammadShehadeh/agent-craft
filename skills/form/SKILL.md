@@ -1,16 +1,16 @@
 ---
 name: form
-description: Build or extend a form the agent-craft way — zod schema and error keys first, react-hook-form logic, shadcn Field/FieldGroup markup, a control chooser, and submit through a Result-returning server action. Use whenever the user asks for a form, sign-up/login/checkout/contact/settings screen, input validation, a multi-step wizard, or a submit flow, and whenever a task adds two or more inputs that get submitted together, even if they only say "add a couple of fields".
+description: Build a form — zod schema and error keys first, react-hook-form, shadcn Field markup, submit through a Result-returning action. Use when adding a form, input validation, a multi-step wizard, or inputs submitted together.
 ---
 
 # agent-craft Form
 
-Every form rule lives here. Load `agent-craft:conventions` for the rules that apply to all code, and `agent-craft:service` when the submit action doesn't exist yet.
+Every form rule lives here. Call the Skill tool with `agent-craft:conventions` for the rules that apply to all code, unless it is already loaded. When the submit action doesn't exist yet, call the Skill tool again with `agent-craft:service`.
 
 ## Gates
 
 - **Schema and error keys before any markup.** The schema drives the type, the fields, the resolver, and the server validation.
-- **Present step 2 and wait for confirmation** before building UI.
+- **No UI before step 2 is confirmed**, as this form's section of the task's plan.
 - **No raw `div` + `space-y-*` form markup** when the project has Field primitives.
 - **No `try/catch` in the submit handler.** It reads a `Result`; the action already caught.
 - **No generic form wrapper or field factory.** Each form is written out; two similar forms are cheaper than one configurable one.
@@ -30,7 +30,7 @@ Reuse the repo's existing form pattern, schema location, and Field components.
 - Field validation messages live in the schema (an i18n key, or the copy itself in a single-language app).
 - Submit failures are error keys declared in the action (`agent-craft:service`, step 6), named by reason when known.
 
-Present the schema, the fields with their defaults, and the submit error keys. Wait for confirmation.
+The schema, the fields with their defaults, and the submit error keys are this form's section of the task's plan (`${CLAUDE_PLUGIN_ROOT}/skills/conventions/references/plan.md`).
 
 ## 3. Choose controls
 

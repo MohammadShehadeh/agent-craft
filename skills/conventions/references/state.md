@@ -14,6 +14,7 @@ A form submit or one-shot action holds its lifecycle in one `status` value. Flag
 // Bad — eight combinations, most of them impossible
 const [isLoading, setIsLoading] = useState(false);
 const [isError, setIsError] = useState(false);
+const [isSuccess, setIsSuccess] = useState(false);
 
 // Good — one union
 type Status = 'idle' | 'loading' | 'success' | 'error';
@@ -34,18 +35,10 @@ type ReportState =
 Data the backend owns lives in a query cache (TanStack Query, or the repo's equivalent), never in `useState` + `useEffect` + `fetch`.
 
 - The `useQuery` call sits in the component that uses it. A `use*` hook appears when a second component needs the same query.
-- The query function unwraps `Result` by throwing `QueryError`, so the cache drives loading and error while the `errorKey` survives:
+- The query function unwraps `Result` by throwing `QueryError`, so the cache drives loading and error while the `errorKey` survives. The query cache catches the throw; it is the single allowance in rule 1 of `SKILL.md`.
+- `QueryError` is `lib/query-error.ts`, written once per repo: an `Error` that carries the `errorKey`. Copy it from `templates/lib/query-error.ts` at the plugin root.
 
 ```ts
-// lib/query-error.ts — written once per repo
-import type { ErrorKey } from '@/lib/error-copy';
-
-export class QueryError extends Error {
-  constructor(readonly errorKey: ErrorKey) {
-    super(errorKey);
-  }
-}
-
 // in the component
 const invoices = useQuery({
   queryKey: ['invoices', filters],

@@ -1,8 +1,7 @@
 {
   "name": "agent-craft",
   "displayName": "Agent Craft",
-  "version": "1.0.0",
-  "description": "House conventions for TypeScript/React/Next.js focused on readable, traceable code: a two-file traceability budget and NASA's Power of Ten adapted to TypeScript, as skills and a reviewer agent",
+  "description": "House conventions for TypeScript/React/Next.js focused on readable, traceable code: a two-file traceability budget and NASA's Power of Ten adapted to TypeScript, as skills, a reviewer agent, and an ESLint template",
   "author": {
     "name": "Mohammad Shehadeh",
     "url": "https://github.com/MohammadShehadeh"

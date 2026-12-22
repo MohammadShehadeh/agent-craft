@@ -1,0 +1,17 @@
+{
+  "name": "agent-craft",
+  "private": true,
+  "type": "module",
+  "description": "Dev checks for the agent-craft plugin. The plugin itself is the skills, the agent, and the templates.",
+  "license": "MIT",
+  "scripts": {
+    "check": "node scripts/check.mjs && tsc -p . && eslint --config templates/eslint.config.mjs templates",
+    "validate": "node scripts/validate-plugin.mjs"
+  },
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "yaml": "2.9.1"
+  }
+}

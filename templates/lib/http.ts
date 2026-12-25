@@ -55,13 +55,14 @@ export const http = async <K extends string>(
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     if (!response.ok) {
-      return { ok: false, errorKey: errorKeyFromStatus(response.status, fallbackKey, notFoundKey) };
+      const code = errorKeyFromStatus(response.status, fallbackKey, notFoundKey);
+      return { data: null, error: { code } };
     }
-    if (response.status === 204) return { ok: true, data: null };
+    if (response.status === 204) return { data: null, error: null };
 
-    return { ok: true, data: await response.json() };
+    return { data: await response.json(), error: null };
   } catch (error) {
     console.error(`Error in http ${method} ${path}::`, error);
-    return { ok: false, errorKey: errorKeyFromException(error) };
+    return { data: null, error: { code: errorKeyFromException(error) } };
   }
 };

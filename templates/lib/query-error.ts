@@ -2,7 +2,7 @@
 import type { ErrorKey } from '@/lib/error-copy';
 
 export class QueryError extends Error {
-  constructor(readonly errorKey: ErrorKey) {
-    super(errorKey);
+  constructor(readonly code: ErrorKey) {
+    super(code);
   }
 }

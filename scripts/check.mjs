@@ -30,6 +30,7 @@ const PROJECT_FILE_NAMES = ['CLAUDE.md', '.claude/CLAUDE.md', 'AGENTS.md'];
 const PLACEHOLDER = /[<*…]/;
 // Declarations the service skill quotes from the templates, word for word.
 const QUOTED_CONTRACTS = [
+  { template: 'templates/types/result.ts', pattern: /export interface ResultError<[\s\S]*?\n}\n/ },
   { template: 'templates/types/result.ts', pattern: /export type Result<[\s\S]*?;\n/ },
   { template: 'templates/lib/http.ts', pattern: /export type SharedErrorKey = .*;\n/ },
   { template: 'templates/lib/http.ts', pattern: /type HttpMethod = .*;\n/ },

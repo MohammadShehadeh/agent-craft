@@ -24,19 +24,21 @@ The rules in this file apply to every line of code. Each topic rule is written i
 ```ts
 export const archiveMessage = async (messageId: string): Promise<Result<null, ArchiveErrorKey>> => {
   const session = await getSession();
-  if (!session) return { ok: false, errorKey: 'UNAUTHORIZED' };
+  if (!session) return { data: null, error: { code: 'UNAUTHORIZED' } };
 
   const message = await fetchMessage(messageId);
-  if (!message.ok) return message;
-  if (message.data.ownerId !== session.userId) return { ok: false, errorKey: 'ARCHIVE_FORBIDDEN' };
+  if (message.error) return message;
+  if (message.data.ownerId !== session.userId) {
+    return { data: null, error: { code: 'ARCHIVE_FORBIDDEN' } };
+  }
 
   if (message.data.isArchived) {
     revalidatePath('/inbox');
-    return { ok: true, data: null };
+    return { data: null, error: null };
   }
 
   const archived = await saveArchive(messageId);
-  if (archived.ok) revalidatePath('/inbox');
+  if (!archived.error) revalidatePath('/inbox');
 
   return archived;
 };
@@ -52,7 +54,7 @@ Gerard Holzmann's rules for safety-critical code at NASA/JPL, adapted from C. Wh
 4. **A function fits on one screen: 60 lines at most**, components included. Split a longer one by responsibility into private pieces in the same file. A file holds one concept; when the concept outgrows its file, it becomes a directory (`agent-craft:feature` skill), never a second concept in the same file.
 5. **Check assumptions in code, not in comments.** Untrusted input (request bodies, API responses, URL params, storage) is parsed with zod before use. An invariant is a guard that throws a developer-facing message. A `switch` over a union ends in an exhaustive `never` check.
 6. **Declare everything at the smallest scope.** A value lives in the block that uses it; a helper, type, or constant in the file that uses it; state in the lowest component that owns it; a file in the feature that uses it. Promote one level only when a second consumer appears, when a decision has to move to be tested (Tests, below), or when its concept becomes a directory (rule 4).
-7. **Check every return value.** Read `result.data` only after `if (!result.ok)`. No floating promises; a promise deliberately not awaited is marked `void`.
+7. **Check every return value.** Read `result.data` only after `if (result.error)` has returned. No floating promises; a promise deliberately not awaited is marked `void`.
 8. **No metaprogramming.** No decorators, no `eval` or `new Function`, no behavior looked up by a string built at runtime (``handlers[`on${event}`]``). No `as` casts except `as const`: narrow with a check or a schema; if a library type forces a cast, comment why. Conditional and mapped types only where a declared type can't express the shape.
 9. **One level of indirection.** Call the function you mean. No factories that return functions (`createHttp(config)`), no higher-order functions or components that wrap behavior (`withAuth(handler)`), no function, hook, or action whose whole body forwards to another of the repo's own (`http.get` wrapping `http`), no barrel files, no re-exports: import every symbol from the file that defines it. Passing a callback one level (`onSelect`, `rows.map(parseRow)`) is fine. The one allowed re-export adds a directive the source lacks (`components/motion.ts` adding `'use client'`).
 10. **Zero warnings.** TypeScript `strict`, no `any`, no `@ts-ignore`; a lint disable carries a comment saying why. The repo's `typecheck`, `lint`, and `test` scripts pass before work is called done. The plugin's ESLint template holds the rules a linter can check; `/agent-craft:setup` adds them to the repo.

@@ -68,8 +68,8 @@ export const ContactForm = () => {
 
   const handleSubmit = async (values: ContactValues) => {
     const result = await submitContact(values);
-    if (!result.ok) {
-      form.setError('root', { message: errorCopy[result.errorKey] });
+    if (result.error) {
+      form.setError('root', { message: errorCopy[result.error.code] });
       return;
     }
 

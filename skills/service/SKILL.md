@@ -11,7 +11,7 @@ Every rule about talking to the outside world lives here: the `http` client, `Re
 
 - **No files before the operation contract (step 2) is confirmed**, as this service's section of the task's plan.
 - **No `fetch`, headers, `try/catch`, or timeout in a service.** The `http` client owns them.
-- **No throw crosses into the UI.** Expected failures return `{ ok: false, errorKey }`.
+- **No throw crosses into the UI.** Expected failures return `{ data: null, error: { code } }`.
 - **No DTO type outside the file that parses it.**
 - **No `process.env` outside `env.ts`.**
 - **No base service class, generic repository, client factory, or per-feature `http` wrapper.**
@@ -48,9 +48,14 @@ The contract is this service's section of the task's plan (`${CLAUDE_PLUGIN_ROOT
 
 ```ts
 // types/result.ts
+export interface ResultError<K extends string> {
+  code: K;
+  meta?: Record<string, string | number>;
+}
+
 export type Result<T, K extends string> =
-  | { ok: true; data: T }
-  | { ok: false; errorKey: K; meta?: Record<string, string | number> };
+  | { data: T; error: null }
+  | { data: null; error: ResultError<K> };
 
 // lib/http.ts — every fetch in the app goes through here
 export type SharedErrorKey = 'NETWORK' | 'TIMEOUT' | 'UNAUTHORIZED' | 'RATE_LIMITED';
@@ -119,15 +124,15 @@ export const fetchInvoice = async (id: string): Promise<Result<Invoice, InvoiceE
     fallbackKey: 'INVOICE_FETCH_FAILED',
     notFoundKey: 'INVOICE_NOT_FOUND',
   });
-  if (!res.ok) return res;
+  if (res.error) return res;
 
   const dto = invoiceDtoSchema.safeParse(res.data);
   if (!dto.success) {
     console.error('Error in fetchInvoice::', dto.error);
-    return { ok: false, errorKey: 'INVOICE_RESPONSE_INVALID' };
+    return { data: null, error: { code: 'INVOICE_RESPONSE_INVALID' } };
   }
 
-  return { ok: true, data: parseInvoice(dto.data) };
+  return { data: parseInvoice(dto.data), error: null };
 };
 ```
 
@@ -142,8 +147,8 @@ export const fetchInvoice = async (id: string): Promise<Result<Invoice, InvoiceE
 - **Name the reason when you know it** (`INVOICE_NOT_FOUND` on a 404). The operation catch-all (`INVOICE_FETCH_FAILED`) is only for unknown reasons. No `_FAILED` suffix on a reason key.
 - Keys are a wire contract: reorganizing translation files never renames a key.
 - `meta` carries interpolation values only (`{ maxSizeMb: 10 }`), never messages or vendor payloads.
-- **Two kinds of failure, two channels.** A programmer error (a missing required argument, a broken invariant) throws with a developer-facing message. An expected failure returns `{ ok: false, errorKey }`. Keys are only for the second kind.
-- **Copy resolves from the key at render time**, in one place. i18n apps use a flat `errors` section: ``t(`errors.${errorKey}`, meta)``. Single-language apps use one exhaustive record, so a key without copy is a compile error:
+- **Two kinds of failure, two channels.** A programmer error (a missing required argument, a broken invariant) throws with a developer-facing message. An expected failure returns `{ data: null, error: { code } }`. Keys are only for the second kind.
+- **Copy resolves from the key at render time**, in one place. i18n apps use a flat `errors` section: ``t(`errors.${error.code}`, error.meta)``. Single-language apps use one exhaustive record, so a key without copy is a compile error:
 
 ```ts
 // lib/error-copy.ts — the one place keys become words
@@ -177,7 +182,7 @@ export const submitContact = async (
   values: ContactValues,
 ): Promise<Result<null, ContactErrorKey>> => {
   const parsed = contactSchema.safeParse(values); // the client is untrusted, even our own form
-  if (!parsed.success) return { ok: false, errorKey: 'CONTACT_INVALID' };
+  if (!parsed.success) return { data: null, error: { code: 'CONTACT_INVALID' } };
 
   const res = await http('/contact', {
     method: 'POST',
@@ -185,26 +190,33 @@ export const submitContact = async (
     fallbackKey: 'CONTACT_SUBMIT_FAILED',
   });
 
-  return res.ok ? { ok: true, data: null } : res;
+  return res.error ? res : { data: null, error: null };
 };
 ```
 
 The schema lives in the feature's `lib/` because the form and the action both import it.
 
-A route handler guards at the top in plain view, then delegates. No `withAuth(handler)` wrapper:
+A route handler guards at the top in plain view, then delegates. No `withAuth(handler)` wrapper. It answers a failure with an RFC 9457 problem: `application/problem+json`, the same `status` in the body as on the response, a short developer-facing `title`, and the error key as the `code` extension member. The client shows copy from `code`, never `title`. Success sends the data itself, not a `Result`:
 
 ```ts
 // app/api/orders/route.ts
+const problem = (status: number, title: string, code: OrderErrorKey) =>
+  Response.json(
+    { title, status, code },
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  );
+
 export const POST = async (request: Request) => {
   const session = await getSession(request);
-  if (!session) return Response.json({ ok: false, errorKey: 'UNAUTHORIZED' }, { status: 401 });
+  if (!session) return problem(401, 'Not signed in', 'UNAUTHORIZED');
 
   const body = orderSchema.safeParse(await request.json().catch(() => null));
-  if (!body.success) {
-    return Response.json({ ok: false, errorKey: 'ORDER_INVALID' }, { status: 400 });
-  }
+  if (!body.success) return problem(400, 'Invalid order', 'ORDER_INVALID');
 
-  return Response.json(await createOrder(session.userId, body.data));
+  const order = await createOrder(session.userId, body.data);
+  if (order.error) return problem(502, 'Order not created', order.error.code);
+
+  return Response.json(order.data, { status: 201 });
 };
 ```
 
@@ -221,6 +233,6 @@ Parser tests sit next to the service (`services/invoice.test.ts`), fed with real
 - `rg "fetch\(|AbortSignal|process\.env" <feature>` returns nothing (non-HTTP SDK services excepted).
 - `rg "<DtoSchemaName>|<DtoTypeName>" <feature>` matches only the service file and its test.
 - `rg "throw " <feature>/services <feature>/actions` returns only programmer-error guards.
-- Every `Result` from this operation is checked with `if (!res.ok)` before `res.data` is read.
+- Every `Result` from this operation is checked with `if (res.error)` before `res.data` is read.
 - A reader follows call site → action or service → `http` without a third file.
 - The repo's `typecheck`, `lint`, and `test` scripts pass.

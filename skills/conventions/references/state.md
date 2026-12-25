@@ -24,19 +24,19 @@ const [status, setStatus] = useState<Status>('idle');
 type ReportState =
   | { status: 'idle' | 'loading' }
   | { status: 'success'; report: Report }
-  | { status: 'error'; errorKey: ReportErrorKey };
+  | { status: 'error'; code: ReportErrorKey };
 ```
 
 - A hook exposes `status` plus only the derived flags its callers read. A single in-flight flag (`isPending` from a transition) needs no `status`.
-- Failures carry an `errorKey`, never a message string (`agent-craft:service` skill).
+- Failures carry a `code`, never a message string (`agent-craft:service` skill).
 
 ## Server state: the query cache
 
 Data the backend owns lives in a query cache (TanStack Query, or the repo's equivalent), never in `useState` + `useEffect` + `fetch`.
 
 - The `useQuery` call sits in the component that uses it. A `use*` hook appears when a second component needs the same query.
-- The query function unwraps `Result` by throwing `QueryError`, so the cache drives loading and error while the `errorKey` survives. The query cache catches the throw; it is the single allowance in rule 1 of `SKILL.md`.
-- `QueryError` is `lib/query-error.ts`, written once per repo: an `Error` that carries the `errorKey`. Copy it from `templates/lib/query-error.ts` at the plugin root.
+- The query function unwraps `Result` by throwing `QueryError`, so the cache drives loading and error while the `code` survives. The query cache catches the throw; it is the single allowance in rule 1 of `SKILL.md`.
+- `QueryError` is `lib/query-error.ts`, written once per repo: an `Error` that carries the `code`. Copy it from `templates/lib/query-error.ts` at the plugin root.
 
 ```ts
 // in the component
@@ -44,13 +44,13 @@ const invoices = useQuery({
   queryKey: ['invoices', filters],
   queryFn: async () => {
     const result = await fetchInvoices(filters);
-    if (!result.ok) throw new QueryError(result.errorKey);
+    if (result.error) throw new QueryError(result.error.code);
     return result.data;
   },
 });
 ```
 
-- The component renders the failure from `errorCopy[invoices.error.errorKey]` after checking `invoices.error instanceof QueryError`.
+- The component renders the failure from `errorCopy[invoices.error.code]` after checking `invoices.error instanceof QueryError`.
 - Writes use `useMutation`, then `invalidateQueries({ queryKey })`. Never hand-sync a local copy.
 - Live updates come from the cache: `refetchInterval` (as a function that returns `false` once the data has settled), a socket handler calling `queryClient.setQueryData`, or `staleTime` + `refetchOnWindowFocus`. Never a hand-rolled `setInterval` + `fetch`.
 - Never copy a server prop into `useState` (`useState(serverValue)`); the copy goes stale on the next refetch.
@@ -102,7 +102,7 @@ const handleToggle = (next: boolean) =>
     // Success: the action revalidates thread.isFavorite.
     // Failure: the transition ends without a commit, so React reverts.
     const result = await toggleFavorite(thread.id, next);
-    if (!result.ok) toast.error(errorCopy[result.errorKey]);
+    if (result.error) toast.error(errorCopy[result.error.code]);
   });
 ```
 
